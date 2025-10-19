@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - File Indexer</title>
+
+  <!-- Reuse existing CSS -->
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+
+  <style>
+    /* Admin-specific styles */
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .admin-header .nav-link {
+      color: var(--blue-text);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      padding: var(--spacing-sm) var(--spacing-md);
+      border-radius: var(--radius-md);
+      transition: background var(--transition-fast);
+    }
+
+    .admin-header .nav-link:hover {
+      background: var(--blue-light);
+    }
+
+    .admin-container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: var(--spacing-xl) var(--spacing-md);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: var(--spacing-sm);
+      border-bottom: 2px solid var(--border-light);
+      margin-bottom: var(--spacing-xl);
+    }
+
+    .tab-button {
+      padding: var(--spacing-md) var(--spacing-lg);
+      font-size: var(--text-base);
+      font-weight: var(--font-medium);
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      margin-bottom: -2px;
+    }
+
+    .tab-button:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    .tab-button.active {
+      color: var(--blue-primary);
+      border-bottom-color: var(--blue-primary);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Dashboard Cards */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-xl);
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-label {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .stat-value {
+      font-size: var(--text-2xl);
+      font-weight: var(--font-bold);
+      color: var(--text-primary);
+    }
+
+    .status-list {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .status-item {
+      display: flex;
+      justify-content: space-between;
+      padding: var(--spacing-sm) 0;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .status-item:last-child {
+      border-bottom: none;
+    }
+
+    .status-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: var(--spacing-sm);
+    }
+
+    .status-indicator.connected {
+      background: var(--success);
+    }
+
+    .status-indicator.disconnected {
+      background: var(--error);
+    }
+
+    /* Form styles */
+    .add-path-form {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: var(--spacing-lg);
+      margin-bottom: var(--spacing-xl);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: var(--spacing-md);
+      align-items: end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-xs);
+    }
+
+    .form-group label {
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--text-secondary);
+    }
+
+    .form-group input,
+    .form-group select {
+      padding: var(--spacing-sm) var(--spacing-md);
+      border: 1px solid var(--border-medium);
+      border-radius: var(--radius-md);
+      font-size: var(--text-base);
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--blue-primary);
+      box-shadow: 0 0 0 3px var(--blue-shadow);
+    }
+
+    /* Table styles */
+    .paths-table {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .paths-table table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .paths-table th {
+      background: var(--bg-hover);
+      padding: var(--spacing-md);
+      text-align: left;
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .paths-table td {
+      padding: var(--spacing-md);
+      border-bottom: 1px solid var(--border-light);
+      font-size: var(--text-sm);
+    }
+
+    .paths-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .path-cell {
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: var(--font-medium);
+    }
+
+    .status-active {
+      background: var(--success);
+      color: white;
+    }
+
+    .status-indexing {
+      background: var(--info);
+      color: white;
+    }
+
+    .status-error {
+      background: var(--error);
+      color: white;
+    }
+
+    .actions-cell {
+      display: flex;
+      gap: var(--spacing-sm);
+    }
+
+    .btn-small {
+      padding: 6px 12px;
+      font-size: var(--text-xs);
+      border-radius: var(--radius-sm);
+    }
+
+    .empty-table {
+      padding: var(--spacing-2xl);
+      text-align: center;
+      color: var(--text-tertiary);
+    }
+
+    @media (max-width: 768px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      .paths-table {
+        overflow-x: auto;
+      }
+
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-container">
+    <!-- Header -->
+    <div class="admin-header">
+      <h1 class="title">Admin Panel</h1>
+      <a href="/" class="nav-link">← Back to Search</a>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-button active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-button" data-tab="index-paths">Index Paths</button>
+      <button class="tab-button" data-tab="data">Data</button>
+    </div>
+
+    <!-- Status Messages -->
+    <div id="status-message" style="margin-bottom: var(--spacing-lg); display: none;"></div>
+
+    <!-- Tab: Dashboard -->
+    <div id="dashboard-panel" class="tab-panel active">
+      <h2 style="font-size: var(--text-xl); font-weight: var(--font-semibold); margin-bottom: var(--spacing-lg);">
+        System Overview
+      </h2>
+
+      <!-- Stat Cards -->
+      <div class="dashboard-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Indexed Files</div>
+          <div id="stat-total-files" class="stat-value">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Configured Paths</div>
+          <div id="stat-paths" class="stat-value">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Collection Name</div>
+          <div id="stat-collection" class="stat-value" style="font-size: var(--text-lg);">-</div>
+        </div>
+      </div>
+
+      <!-- System Status -->
+      <div class="status-list">
+        <h3 style="font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--spacing-md);">
+          System Status
+        </h3>
+        <div class="status-item">
+          <span><span id="qdrant-indicator" class="status-indicator"></span>Qdrant Database</span>
+          <span id="qdrant-status" style="color: var(--text-secondary);">Checking...</span>
+        </div>
+        <div class="status-item">
+          <span><span id="ollama-indicator" class="status-indicator"></span>Ollama AI Service</span>
+          <span id="ollama-status" style="color: var(--text-secondary);">Checking...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Index Paths -->
+    <div id="index-paths-panel" class="tab-panel">
+      <!-- Add Path Form -->
+      <div class="add-path-form">
+        <h2 style="font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--spacing-md);">
+          Add New Path
+        </h2>
+        <form id="add-path-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="path-input">Directory Path</label>
+              <input
+                type="text"
+                id="path-input"
+                placeholder="/home/user/project"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="label-input">Label</label>
+              <input
+                type="text"
+                id="label-input"
+                placeholder="My Project"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <button type="submit" class="btn-primary">Add Path</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Paths Table -->
+      <div class="paths-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Path</th>
+              <th>Status</th>
+              <th>Files</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="paths-tbody">
+            <tr>
+              <td colspan="5" class="empty-table">No paths added yet. Add a path above to get started.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- .gitignore Management -->
+      <div id="gitignore-section" style="margin-top: var(--spacing-xl); background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--spacing-lg); box-shadow: var(--shadow-sm);" hidden>
+        <h2 style="font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--spacing-md);">
+          .gitignore Patterns
+        </h2>
+        <div style="margin-bottom: var(--spacing-md);">
+          <label for="path-selector" style="font-size: var(--text-sm); font-weight: var(--font-medium); color: var(--text-secondary); display: block; margin-bottom: var(--spacing-xs);">
+            Select Path:
+          </label>
+          <select id="path-selector" style="width: 100%; padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--border-medium); border-radius: var(--radius-md); font-size: var(--text-base);">
+            <option value="">-- Select a path --</option>
+          </select>
+        </div>
+        <div id="gitignore-patterns" style="background: var(--bg-hover); padding: var(--spacing-md); border-radius: var(--radius-sm); margin-bottom: var(--spacing-md); min-height: 100px; font-family: var(--font-mono); font-size: var(--text-sm);">
+          <p style="color: var(--text-tertiary);">Select a path to view its .gitignore patterns</p>
+        </div>
+        <div style="display: flex; gap: var(--spacing-md);">
+          <input type="text" id="new-pattern-input" placeholder="*.log, node_modules/, etc." style="flex: 1; padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--border-medium); border-radius: var(--radius-md); font-size: var(--text-sm);" />
+          <button id="add-pattern-button" class="btn-primary" disabled>Add Pattern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Data -->
+    <div id="data-panel" class="tab-panel">
+      <h2 style="font-size: var(--text-xl); font-weight: var(--font-semibold); margin-bottom: var(--spacing-lg);">
+        Data Management
+      </h2>
+
+      <!-- Danger Zone -->
+      <div style="padding: var(--spacing-lg); background: #FEF2F2; border: 2px solid var(--error); border-radius: var(--radius-md);">
+        <h3 style="font-size: var(--text-lg); font-weight: var(--font-semibold); color: var(--error); margin-bottom: var(--spacing-md);">
+          ⚠️ Danger Zone
+        </h3>
+        <p style="font-size: var(--text-sm); color: var(--text-secondary); margin-bottom: var(--spacing-md);">
+          This will permanently delete all indexed data from Qdrant. This action cannot be undone.
+        </p>
+        <button id="flush-button" class="btn-primary" style="background: var(--error);">
+          Flush All Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/admin.js"></script>
+</body>
+</html>
