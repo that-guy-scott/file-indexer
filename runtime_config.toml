@@ -1,0 +1,13 @@
+[search]
+max_lines_to_index = 200
+hybrid_semantic_weight = 0.699999988079071
+hybrid_keyword_weight = 0.30000001192092896
+keyword_filename_weight = 4.0
+keyword_path_weight = 2.0
+keyword_content_weight = 0.800000011920929
+default_search_limit = 10
+
+[performance]
+indexing_batch_size = 150
+concurrent_processing_limit = 15
+ollama_retry_attempts = 5

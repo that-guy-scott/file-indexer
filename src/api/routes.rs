@@ -35,6 +35,9 @@ pub fn create_router(state: AppState) -> Router {
         .route("/admin/paths/:id/gitignore", get(admin::get_gitignore))
         .route("/admin/paths/:id/gitignore", post(admin::add_gitignore_pattern))
         .route("/admin/qdrant/flush", delete(admin::flush_qdrant))
+        // Admin endpoints - Runtime configuration
+        .route("/admin/config", get(admin::get_runtime_config))
+        .route("/admin/config", patch(admin::update_runtime_config))
         .with_state(state)
         // Slice 11: Add request/response logging middleware
         .layer(

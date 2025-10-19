@@ -20,18 +20,6 @@
       margin-bottom: var(--spacing-lg);
     }
 
-    .admin-header .nav-link {
-      color: var(--blue-text);
-      font-size: var(--text-sm);
-      font-weight: var(--font-medium);
-      padding: var(--spacing-sm) var(--spacing-md);
-      border-radius: var(--radius-md);
-      transition: background var(--transition-fast);
-    }
-
-    .admin-header .nav-link:hover {
-      background: var(--blue-light);
-    }
 
     .admin-container {
       max-width: 1000px;
@@ -284,13 +272,19 @@
     <!-- Header -->
     <div class="admin-header">
       <h1 class="title">Admin Panel</h1>
-      <a href="/" class="nav-link">← Back to Search</a>
+      <a href="/" class="btn-secondary" style="text-decoration: none; display: inline-flex; align-items: center; gap: var(--spacing-xs);">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M10 2L4 8l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Back to Search
+      </a>
     </div>
 
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab-button active" data-tab="dashboard">Dashboard</button>
       <button class="tab-button" data-tab="index-paths">Index Paths</button>
+      <button class="tab-button" data-tab="settings">Settings</button>
       <button class="tab-button" data-tab="data">Data</button>
     </div>
 
@@ -410,6 +404,114 @@
           <button id="add-pattern-button" class="btn-primary" disabled>Add Pattern</button>
         </div>
       </div>
+    </div>
+
+    <!-- Tab: Settings -->
+    <div id="settings-panel" class="tab-panel">
+      <h2 style="font-size: var(--text-xl); font-weight: var(--font-semibold); margin-bottom: var(--spacing-lg);">
+        Runtime Configuration
+      </h2>
+
+      <form id="settings-form">
+        <!-- Search Behavior Section -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--spacing-lg); margin-bottom: var(--spacing-lg); box-shadow: var(--shadow-sm);">
+          <h3 style="font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--spacing-md); color: var(--blue-primary);">
+            Search & Indexing
+          </h3>
+
+          <!-- Max Lines to Index -->
+          <div class="form-group" style="margin-bottom: var(--spacing-md);">
+            <label for="max-lines">Maximum Lines to Index (per file)</label>
+            <div style="display: flex; align-items: center; gap: var(--spacing-md);">
+              <input type="range" id="max-lines" min="10" max="1000" step="10" style="flex: 1;">
+              <input type="number" id="max-lines-value" min="10" max="10000" style="width: 100px; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+            </div>
+            <small style="color: var(--text-secondary);">Controls how much content is embedded. Lower = faster, Higher = more context.</small>
+          </div>
+
+          <!-- Hybrid Search Ratio -->
+          <div class="form-group" style="margin-bottom: var(--spacing-md);">
+            <label>Hybrid Search Balance</label>
+            <div style="display: flex; gap: var(--spacing-md); margin-top: var(--spacing-sm);">
+              <div style="flex: 1;">
+                <label for="semantic-weight" style="font-size: var(--text-sm); color: var(--text-secondary);">Semantic Weight</label>
+                <div style="display: flex; align-items: center; gap: var(--spacing-sm);">
+                  <input type="range" id="semantic-weight" min="0" max="1" step="0.05" style="flex: 1;">
+                  <span id="semantic-percent" style="min-width: 45px; font-weight: var(--font-medium);">60%</span>
+                </div>
+              </div>
+              <div style="flex: 1;">
+                <label for="keyword-weight" style="font-size: var(--text-sm); color: var(--text-secondary);">Keyword Weight</label>
+                <div style="display: flex; align-items: center; gap: var(--spacing-sm);">
+                  <input type="range" id="keyword-weight" min="0" max="1" step="0.05" style="flex: 1;">
+                  <span id="keyword-percent" style="min-width: 45px; font-weight: var(--font-medium);">40%</span>
+                </div>
+              </div>
+            </div>
+            <small style="color: var(--text-secondary);">Balance between AI semantic search and keyword matching.</small>
+          </div>
+
+          <!-- Keyword Scoring Weights -->
+          <div class="form-group">
+            <label>Keyword Scoring Weights</label>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--spacing-md); margin-top: var(--spacing-sm);">
+              <div>
+                <label for="filename-weight" style="font-size: var(--text-sm); color: var(--text-secondary);">Filename Match</label>
+                <input type="number" id="filename-weight" min="0" max="10" step="0.1" style="width: 100%; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+              </div>
+              <div>
+                <label for="path-weight" style="font-size: var(--text-sm); color: var(--text-secondary);">Path Match</label>
+                <input type="number" id="path-weight" min="0" max="10" step="0.1" style="width: 100%; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+              </div>
+              <div>
+                <label for="content-weight" style="font-size: var(--text-sm); color: var(--text-secondary);">Content Match</label>
+                <input type="number" id="content-weight" min="0" max="10" step="0.1" style="width: 100%; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+              </div>
+            </div>
+            <small style="color: var(--text-secondary);">Higher values give more importance to matches in that location.</small>
+          </div>
+        </div>
+
+        <!-- Performance Section -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: var(--spacing-lg); margin-bottom: var(--spacing-lg); box-shadow: var(--shadow-sm);">
+          <h3 style="font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--spacing-md); color: var(--blue-primary);">
+            Performance Tuning
+          </h3>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--spacing-md);">
+            <!-- Batch Size -->
+            <div class="form-group">
+              <label for="batch-size">Indexing Batch Size</label>
+              <input type="number" id="batch-size" min="10" max="500" step="10" style="width: 100%; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+              <small style="color: var(--text-secondary);">Files per Qdrant upload batch</small>
+            </div>
+
+            <!-- Concurrent Processing -->
+            <div class="form-group">
+              <label for="concurrent-limit">Concurrent Processing</label>
+              <input type="number" id="concurrent-limit" min="1" max="50" step="1" style="width: 100%; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+              <small style="color: var(--text-secondary);">Parallel file processing limit</small>
+            </div>
+
+            <!-- Retry Attempts -->
+            <div class="form-group">
+              <label for="retry-attempts">Ollama Retry Attempts</label>
+              <input type="number" id="retry-attempts" min="1" max="10" step="1" style="width: 100%; padding: var(--spacing-sm); border: 1px solid var(--border-medium); border-radius: var(--radius-md);">
+              <small style="color: var(--text-secondary);">Embedding generation retries</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="display: flex; gap: var(--spacing-md); justify-content: flex-end;">
+          <button type="button" id="reset-config-button" class="btn-primary" style="background: var(--text-secondary);">
+            Reset to Defaults
+          </button>
+          <button type="submit" class="btn-primary">
+            Save Configuration
+          </button>
+        </div>
+      </form>
     </div>
 
     <!-- Tab: Data -->

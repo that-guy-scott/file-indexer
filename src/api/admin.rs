@@ -159,12 +159,21 @@ pub async fn index_path(
     tokio::spawn(async move {
         info!("Starting background indexing for path: {}", path_id_clone);
 
-        // Create indexer for this specific path
-        match Indexer::new(
+        // Get runtime config for performance settings
+        let runtime_config = state_clone.runtime_config.read().await;
+        let batch_size = runtime_config.performance.indexing_batch_size;
+        let concurrent_limit = runtime_config.performance.concurrent_processing_limit;
+        let max_lines = runtime_config.search.max_lines_to_index;
+        drop(runtime_config); // Release the lock
+
+        // Create indexer for this specific path with performance config
+        match Indexer::with_performance_config(
             &path,
-            state_clone.indexer_config.max_lines_to_index,
+            max_lines,
             state_clone.embedder.clone(),
             state_clone.storage.clone(),
+            batch_size,
+            concurrent_limit,
         ) {
             Ok(indexer) => {
                 // Index the directory
@@ -390,5 +399,59 @@ pub async fn reset_path_status(
     Ok(Json(ResetResponse {
         success: true,
         message: "Path status reset to Active".to_string(),
+    }))
+}
+
+// ============================================================================
+// Runtime Configuration Endpoints
+// ============================================================================
+
+/// GET /admin/config - Get current runtime configuration
+pub async fn get_runtime_config(State(state): State<AppState>) -> Result<Json<crate::models::RuntimeConfig>> {
+    let config = state.runtime_config.read().await;
+    Ok(Json(config.clone()))
+}
+
+/// PATCH /admin/config - Update runtime configuration
+pub async fn update_runtime_config(
+    State(state): State<AppState>,
+    Json(new_config): Json<crate::models::RuntimeConfig>,
+) -> Result<impl IntoResponse> {
+    info!("Updating runtime configuration");
+
+    // Validate configuration values
+    if new_config.search.hybrid_semantic_weight < 0.0 || new_config.search.hybrid_semantic_weight > 1.0 {
+        return Err(IndexerError::InvalidPath("Semantic weight must be between 0 and 1".to_string()));
+    }
+    if new_config.search.hybrid_keyword_weight < 0.0 || new_config.search.hybrid_keyword_weight > 1.0 {
+        return Err(IndexerError::InvalidPath("Keyword weight must be between 0 and 1".to_string()));
+    }
+    if new_config.performance.indexing_batch_size == 0 {
+        return Err(IndexerError::InvalidPath("Batch size must be greater than 0".to_string()));
+    }
+    if new_config.performance.concurrent_processing_limit == 0 {
+        return Err(IndexerError::InvalidPath("Concurrent processing limit must be greater than 0".to_string()));
+    }
+
+    // Update in-memory config
+    let mut config = state.runtime_config.write().await;
+    *config = new_config.clone();
+
+    // Save to file
+    if let Err(e) = new_config.save("runtime_config.toml") {
+        warn!("Failed to save runtime config to file: {}", e);
+    }
+
+    info!("Runtime configuration updated successfully");
+
+    #[derive(Serialize)]
+    struct UpdateResponse {
+        success: bool,
+        message: String,
+    }
+
+    Ok(Json(UpdateResponse {
+        success: true,
+        message: "Runtime configuration updated successfully".to_string(),
     }))
 }

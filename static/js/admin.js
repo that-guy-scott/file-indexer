@@ -101,6 +101,31 @@ class AdminAPI {
 
     return await response.json();
   }
+
+  async getConfig() {
+    const response = await fetch(`${this.baseURL}/admin/config`);
+    if (!response.ok) {
+      throw new Error('Failed to fetch configuration');
+    }
+    return await response.json();
+  }
+
+  async updateConfig(config) {
+    const response = await fetch(`${this.baseURL}/admin/config`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(config),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Failed to update configuration');
+    }
+
+    return await response.json();
+  }
 }
 
 class AdminUI {
@@ -380,6 +405,76 @@ class AdminController {
       this.ui.showError('Failed to flush Qdrant: ' + error.message);
     }
   }
+
+  async loadConfig() {
+    try {
+      const config = await this.api.getConfig();
+
+      // Populate search settings
+      document.getElementById('max-lines').value = config.search.max_lines_to_index;
+      document.getElementById('max-lines-value').value = config.search.max_lines_to_index;
+
+      document.getElementById('semantic-weight').value = config.search.hybrid_semantic_weight;
+      document.getElementById('semantic-percent').textContent = Math.round(config.search.hybrid_semantic_weight * 100) + '%';
+
+      document.getElementById('keyword-weight').value = config.search.hybrid_keyword_weight;
+      document.getElementById('keyword-percent').textContent = Math.round(config.search.hybrid_keyword_weight * 100) + '%';
+
+      document.getElementById('filename-weight').value = config.search.keyword_filename_weight;
+      document.getElementById('path-weight').value = config.search.keyword_path_weight;
+      document.getElementById('content-weight').value = config.search.keyword_content_weight;
+
+      // Populate performance settings
+      document.getElementById('batch-size').value = config.performance.indexing_batch_size;
+      document.getElementById('concurrent-limit').value = config.performance.concurrent_processing_limit;
+      document.getElementById('retry-attempts').value = config.performance.ollama_retry_attempts;
+    } catch (error) {
+      console.error('Failed to load config:', error);
+      this.ui.showError('Failed to load configuration: ' + error.message);
+    }
+  }
+
+  async saveConfig() {
+    try {
+      const config = {
+        search: {
+          max_lines_to_index: parseInt(document.getElementById('max-lines-value').value),
+          hybrid_semantic_weight: parseFloat(document.getElementById('semantic-weight').value),
+          hybrid_keyword_weight: parseFloat(document.getElementById('keyword-weight').value),
+          keyword_filename_weight: parseFloat(document.getElementById('filename-weight').value),
+          keyword_path_weight: parseFloat(document.getElementById('path-weight').value),
+          keyword_content_weight: parseFloat(document.getElementById('content-weight').value),
+          default_search_limit: 10,
+        },
+        performance: {
+          indexing_batch_size: parseInt(document.getElementById('batch-size').value),
+          concurrent_processing_limit: parseInt(document.getElementById('concurrent-limit').value),
+          ollama_retry_attempts: parseInt(document.getElementById('retry-attempts').value),
+        },
+      };
+
+      await this.api.updateConfig(config);
+      this.ui.showSuccess('Configuration saved successfully!');
+    } catch (error) {
+      console.error('Failed to save config:', error);
+      this.ui.showError('Failed to save configuration: ' + error.message);
+    }
+  }
+
+  resetConfigToDefaults() {
+    document.getElementById('max-lines').value = 100;
+    document.getElementById('max-lines-value').value = 100;
+    document.getElementById('semantic-weight').value = 0.6;
+    document.getElementById('semantic-percent').textContent = '60%';
+    document.getElementById('keyword-weight').value = 0.4;
+    document.getElementById('keyword-percent').textContent = '40%';
+    document.getElementById('filename-weight').value = 3.0;
+    document.getElementById('path-weight').value = 1.5;
+    document.getElementById('content-weight').value = 0.5;
+    document.getElementById('batch-size').value = 100;
+    document.getElementById('concurrent-limit').value = 10;
+    document.getElementById('retry-attempts').value = 3;
+  }
 }
 
 // Initialize on page load
@@ -412,6 +507,8 @@ document.addEventListener('DOMContentLoaded', () => {
         controller.loadDashboard();
       } else if (tabName === 'index-paths') {
         controller.loadPaths();
+      } else if (tabName === 'settings') {
+        controller.loadConfig();
       }
     });
   });
@@ -474,6 +571,48 @@ document.addEventListener('DOMContentLoaded', () => {
       if (success) {
         newPatternInput.value = '';
       }
+    }
+  });
+
+  // Settings tab event handlers
+  const maxLinesSlider = document.getElementById('max-lines');
+  const maxLinesValue = document.getElementById('max-lines-value');
+  const semanticWeight = document.getElementById('semantic-weight');
+  const semanticPercent = document.getElementById('semantic-percent');
+  const keywordWeight = document.getElementById('keyword-weight');
+  const keywordPercent = document.getElementById('keyword-percent');
+
+  // Sync max lines slider and input
+  maxLinesSlider.addEventListener('input', (e) => {
+    maxLinesValue.value = e.target.value;
+  });
+  maxLinesValue.addEventListener('input', (e) => {
+    maxLinesSlider.value = e.target.value;
+  });
+
+  // Sync semantic weight slider and percentage
+  semanticWeight.addEventListener('input', (e) => {
+    semanticPercent.textContent = Math.round(e.target.value * 100) + '%';
+  });
+
+  // Sync keyword weight slider and percentage
+  keywordWeight.addEventListener('input', (e) => {
+    keywordPercent.textContent = Math.round(e.target.value * 100) + '%';
+  });
+
+  // Handle settings form submission
+  const settingsForm = document.getElementById('settings-form');
+  settingsForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await controller.saveConfig();
+  });
+
+  // Handle reset to defaults
+  const resetConfigButton = document.getElementById('reset-config-button');
+  resetConfigButton.addEventListener('click', () => {
+    const confirmed = confirm('Are you sure you want to reset all settings to default values?');
+    if (confirmed) {
+      controller.resetConfigToDefaults();
     }
   });
 });

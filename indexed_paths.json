@@ -8,5 +8,15 @@
     "status": {
       "type": "Active"
     }
+  },
+  {
+    "id": "fbfeffef-fef5-470d-b1b1-9b07e9046f7f",
+    "path": "/home/owner/repo/tmp/tmp",
+    "label": "tmp",
+    "last_indexed": "2025-10-19T18:13:31.071375849Z",
+    "file_count": 2,
+    "status": {
+      "type": "Active"
+    }
   }
 ]

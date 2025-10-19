@@ -1,5 +1,6 @@
 use file_indexer::{Config, Result};
 use file_indexer::api::{create_router, AppState, IndexerConfig};
+use file_indexer::models::RuntimeConfig;
 use file_indexer::services::Embedder;
 use file_indexer::storage::{path_store, QdrantStorage};
 use std::collections::HashMap;
@@ -56,6 +57,16 @@ async fn main() -> Result<()> {
     });
     info!("Loaded {} indexed paths", paths.len());
 
+    // Load runtime configuration
+    info!("Loading runtime configuration...");
+    let runtime_config = RuntimeConfig::load_or_default("runtime_config.toml");
+    info!("Runtime configuration loaded:");
+    info!("  Max lines to index: {}", runtime_config.search.max_lines_to_index);
+    info!("  Hybrid search: {}% semantic / {}% keyword",
+        (runtime_config.search.hybrid_semantic_weight * 100.0) as u8,
+        (runtime_config.search.hybrid_keyword_weight * 100.0) as u8);
+    info!("  Batch size: {}", runtime_config.performance.indexing_batch_size);
+
     // Create application state
     let app_state = AppState {
         embedder,
@@ -66,6 +77,7 @@ async fn main() -> Result<()> {
         },
         jobs: Arc::new(RwLock::new(HashMap::new())),
         indexed_paths: Arc::new(RwLock::new(paths)),
+        runtime_config: Arc::new(RwLock::new(runtime_config)),
     };
 
     // Create router with all routes

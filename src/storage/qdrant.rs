@@ -241,34 +241,49 @@ impl QdrantStorage {
         Ok(results.result)
     }
 
-    /// Hybrid search: 60% semantic + 40% keyword matching
+    /// Hybrid search with configurable weights
     pub async fn hybrid_search(
         &self,
         query_text: &str,
         query_vector: Vec<f32>,
         limit: usize,
         filter: Option<Filter>,
+        semantic_weight: f32,
+        keyword_weight: f32,
+        filename_weight: f32,
+        path_weight: f32,
+        content_weight: f32,
     ) -> Result<Vec<ScoredPoint>> {
         // Perform semantic search (get more results for better fusion)
         let semantic_limit = (limit * 3).max(20);
         let semantic_results = self.search(query_vector, semantic_limit, filter.clone()).await?;
 
-        // Perform keyword search
-        let keyword_results = self.keyword_search(query_text, semantic_limit, filter).await?;
+        // Perform keyword search with configurable weights
+        let keyword_results = self.keyword_search(
+            query_text,
+            semantic_limit,
+            filter,
+            filename_weight,
+            path_weight,
+            content_weight,
+        ).await?;
 
-        // Merge results with 60% semantic / 40% keyword weighting
-        let merged = self.merge_search_results(semantic_results, keyword_results, 0.6, 0.4);
+        // Merge results with configurable weighting
+        let merged = self.merge_search_results(semantic_results, keyword_results, semantic_weight, keyword_weight);
 
         // Return top N results
         Ok(merged.into_iter().take(limit).collect())
     }
 
-    /// Keyword search on file paths and content
+    /// Keyword search on file paths and content with configurable weights
     pub async fn keyword_search(
         &self,
         query_text: &str,
         limit: usize,
         filter: Option<Filter>,
+        filename_weight: f32,
+        path_weight: f32,
+        content_weight: f32,
     ) -> Result<Vec<ScoredPoint>> {
         let query_lower = query_text.to_lowercase();
 
@@ -294,7 +309,7 @@ impl QdrantStorage {
             .result
             .into_iter()
             .filter_map(|point| {
-                let score = self.calculate_keyword_score(&point, &query_lower);
+                let score = self.calculate_keyword_score(&point, &query_lower, filename_weight, path_weight, content_weight);
                 if score > 0.0 {
                     Some(ScoredPoint {
                         id: point.id,
@@ -317,24 +332,27 @@ impl QdrantStorage {
         Ok(scored.into_iter().take(limit).collect())
     }
 
-    /// Calculate keyword matching score for a point
+    /// Calculate keyword matching score for a point with configurable weights
     fn calculate_keyword_score(
         &self,
         point: &RetrievedPoint,
         query_lower: &str,
+        filename_weight: f32,
+        path_weight: f32,
+        content_weight: f32,
     ) -> f32 {
         use qdrant_client::qdrant::value::Kind;
 
         let mut score = 0.0;
         let query_terms: Vec<&str> = query_lower.split_whitespace().collect();
 
-        // Score based on filename match (highest weight)
+        // Score based on filename match
         if let Some(filename) = point.payload.get("file_name") {
             if let Some(Kind::StringValue(s)) = &filename.kind {
                 let filename_lower = s.to_lowercase();
                 for term in &query_terms {
                     if filename_lower.contains(term) {
-                        score += 3.0; // High score for filename match
+                        score += filename_weight;
                     }
                 }
             }
@@ -346,7 +364,7 @@ impl QdrantStorage {
                 let path_lower = s.to_lowercase();
                 for term in &query_terms {
                     if path_lower.contains(term) {
-                        score += 1.5; // Medium score for path match
+                        score += path_weight;
                     }
                 }
             }
@@ -358,7 +376,7 @@ impl QdrantStorage {
                 let content_lower = s.to_lowercase();
                 for term in &query_terms {
                     let count = content_lower.matches(term).count();
-                    score += count as f32 * 0.5; // Lower score per content match
+                    score += count as f32 * content_weight;
                 }
             }
         }

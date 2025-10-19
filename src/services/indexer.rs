@@ -53,10 +53,11 @@ pub struct Indexer {
     embedder: Arc<Embedder>,
     storage: Arc<QdrantStorage>,
     batch_size: usize,
+    concurrent_processing_limit: usize,
 }
 
 impl Indexer {
-    /// Create a new indexer
+    /// Create a new indexer with default performance settings
     pub fn new(
         base_path: impl AsRef<Path>,
         max_lines_to_index: usize,
@@ -72,6 +73,29 @@ impl Indexer {
             embedder: Arc::new(embedder),
             storage: Arc::new(storage),
             batch_size: 100,
+            concurrent_processing_limit: 10,
+        })
+    }
+
+    /// Create a new indexer with custom performance settings
+    pub fn with_performance_config(
+        base_path: impl AsRef<Path>,
+        max_lines_to_index: usize,
+        embedder: Embedder,
+        storage: QdrantStorage,
+        batch_size: usize,
+        concurrent_processing_limit: usize,
+    ) -> Result<Self> {
+        let scanner = Scanner::new(base_path)?;
+        let processor = Processor::new(max_lines_to_index);
+
+        Ok(Self {
+            scanner,
+            processor,
+            embedder: Arc::new(embedder),
+            storage: Arc::new(storage),
+            batch_size,
+            concurrent_processing_limit,
         })
     }
 
@@ -103,7 +127,7 @@ impl Indexer {
 
         // Process files concurrently
         let mut tasks = Vec::new();
-        let semaphore = Arc::new(tokio::sync::Semaphore::new(10)); // Limit concurrency to 10
+        let semaphore = Arc::new(tokio::sync::Semaphore::new(self.concurrent_processing_limit));
 
         for scanned_file in scanned_files {
             let job_clone = Arc::clone(&job);
@@ -235,7 +259,7 @@ impl Indexer {
 
         // Process files concurrently
         let mut tasks = Vec::new();
-        let semaphore = Arc::new(tokio::sync::Semaphore::new(10));
+        let semaphore = Arc::new(tokio::sync::Semaphore::new(self.concurrent_processing_limit));
 
         for scanned_file in scanned_files {
             let job_clone = Arc::clone(&job);

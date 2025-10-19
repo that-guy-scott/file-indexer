@@ -22,6 +22,7 @@ pub struct AppState {
     pub indexer_config: IndexerConfig,
     pub jobs: Arc<RwLock<HashMap<String, IndexingJob>>>,
     pub indexed_paths: Arc<RwLock<Vec<IndexPath>>>,
+    pub runtime_config: Arc<RwLock<crate::models::RuntimeConfig>>,
 }
 
 #[derive(Clone)]
@@ -103,10 +104,23 @@ pub async fn search(
     // Build filter if provided
     let filter = request.filters.and_then(|f| build_qdrant_filter(&f));
 
-    // Execute hybrid search (60% semantic + 40% keyword)
+    // Get runtime config for search parameters
+    let config = state.runtime_config.read().await;
+
+    // Execute hybrid search with configurable weights
     let scored_points = state
         .storage
-        .hybrid_search(&request.query, query_vector, request.limit, filter)
+        .hybrid_search(
+            &request.query,
+            query_vector,
+            request.limit,
+            filter,
+            config.search.hybrid_semantic_weight,
+            config.search.hybrid_keyword_weight,
+            config.search.keyword_filename_weight,
+            config.search.keyword_path_weight,
+            config.search.keyword_content_weight,
+        )
         .await?;
 
     // Convert to response format
@@ -188,12 +202,21 @@ pub async fn start_index(
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| state.indexer_config.base_path.clone());
 
-    // Create indexer
-    let indexer = Indexer::new(
+    // Get runtime config for performance settings
+    let runtime_config = state.runtime_config.read().await;
+    let batch_size = runtime_config.performance.indexing_batch_size;
+    let concurrent_limit = runtime_config.performance.concurrent_processing_limit;
+    let max_lines = runtime_config.search.max_lines_to_index;
+    drop(runtime_config); // Release the lock
+
+    // Create indexer with performance config
+    let indexer = Indexer::with_performance_config(
         &base_path,
-        state.indexer_config.max_lines_to_index,
+        max_lines,
         state.embedder.clone(),
         state.storage.clone(),
+        batch_size,
+        concurrent_limit,
     )?;
 
     // Start indexing in background

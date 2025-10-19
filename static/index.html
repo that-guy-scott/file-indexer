@@ -6,6 +6,11 @@
   <title>File Indexer - Semantic Code Search</title>
   <meta name="description" content="AI-powered semantic search for your codebase">
 
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+
   <!-- CSS -->
   <link rel="stylesheet" href="/static/css/reset.css">
   <link rel="stylesheet" href="/static/css/variables.css">
@@ -17,13 +22,18 @@
   <div class="app-container">
     <!-- Header -->
     <header class="header">
-      <div style="display: flex; justify-content: flex-end; margin-bottom: var(--spacing-md);">
-        <a href="/admin.html" style="color: var(--blue-text); font-size: var(--text-sm); font-weight: var(--font-medium); padding: var(--spacing-sm) var(--spacing-md); border-radius: var(--radius-md); transition: background var(--transition-fast);" onmouseover="this.style.background='var(--blue-light)'" onmouseout="this.style.background='transparent'">
-          Admin →
+      <div style="display: flex; justify-content: flex-end; margin-bottom: var(--spacing-lg);">
+        <a href="/admin.html" class="btn-secondary" style="text-decoration: none;">
+          Admin Panel
         </a>
       </div>
-      <h1 class="title">File Indexer</h1>
-      <p class="subtitle">Semantic code search powered by AI</p>
+      <div style="display: flex; align-items: center; justify-content: center; gap: var(--spacing-xl); margin-bottom: var(--spacing-lg);">
+        <img src="/static/img/logo.png" alt="File Indexer Logo" style="width: 80px; height: 80px; flex-shrink: 0;">
+        <h1 style="font-family: 'Inter', sans-serif; font-size: 2.5rem; font-weight: 800; line-height: 1.2; margin: 0;">
+          <span style="color: #2b79ae;">File</span>
+          <span style="color: #3790d0;">Indexer</span>
+        </h1>
+      </div>
     </header>
 
     <!-- Search Section -->
@@ -48,6 +58,9 @@
           </button>
         </div>
       </div>
+
+      <!-- Subtitle -->
+      <p class="subtitle" style="text-align: center; margin-top: var(--spacing-md);">Semantic code search powered by AI</p>
 
       <!-- Advanced Filters (Collapsible) -->
       <div class="filters-container">
@@ -87,15 +100,6 @@
     <!-- Results Section -->
     <section class="results-section">
       <div id="results-container" class="results-container">
-        <!-- Initial State -->
-        <div id="initial-state" class="initial-state">
-          <svg class="initial-icon" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="28" cy="28" r="18" stroke="currentColor" stroke-width="3"/>
-            <path d="M42 42l14 14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-          </svg>
-          <p>Start typing to search through your indexed files</p>
-          <p class="hint">Try searching for function names, file paths, or code snippets</p>
-        </div>
 
         <!-- Loading State -->
         <div id="loading-state" class="loading-state" hidden>
