@@ -484,7 +484,7 @@ impl QdrantStorage {
         vector: Option<Vec<f32>>,
         content_preview: Option<String>,
     ) -> Result<PointStruct> {
-        let mut payload = HashMap::new();
+        let mut payload: HashMap<String, qdrant_client::qdrant::Value> = HashMap::new();
 
         // Store the file_id (SHA-256 hash) in the payload
         payload.insert("file_id".to_string(), file_id.to_string().into());
@@ -552,7 +552,7 @@ impl QdrantStorage {
         path_id: &str,
         path_label: &str,
     ) -> Result<PointStruct> {
-        let mut payload = HashMap::new();
+        let mut payload: HashMap<String, qdrant_client::qdrant::Value> = HashMap::new();
 
         // Store the file_id (SHA-256 hash) in the payload
         payload.insert("file_id".to_string(), file_id.to_string().into());

@@ -1,57 +1,55 @@
-<div align="center">
-  <img src="static/img/logo.png" alt="File Indexer Logo" width="200"/>
+# File Indexer
 
-  # File Indexer
-</div>
+Search local source files by meaning and metadata. This Rust application scans directories, embeds text through Ollama, stores vectors and file metadata in Qdrant, and exposes a search interface and an administration page.
 
-![Rust](https://img.shields.io/badge/rust-%23000000.svg?style=for-the-badge&logo=rust&logoColor=white)
-![Tokio](https://img.shields.io/badge/tokio-async-blue?style=for-the-badge)
-![Axum](https://img.shields.io/badge/axum-web-green?style=for-the-badge)
-![Qdrant](https://img.shields.io/badge/qdrant-vector_db-purple?style=for-the-badge)
-![Ollama](https://img.shields.io/badge/ollama-embeddings-orange?style=for-the-badge)
-![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white)
+The problem: useful implementation details are often scattered across repositories and folders. This project brings directory scanning, indexing jobs, search and operational controls into one application.
 
-A high-performance Rust-based file indexing system that provides semantic search capabilities over your codebase using vector embeddings.
+![Search interface](screenshots/img.png)
 
-## Overview
+## What is implemented
 
-File Indexer recursively scans directories, generates embeddings for text files via Ollama, and stores metadata in Qdrant vector database for lightning-fast semantic and metadata-based search.
+- Directory scanning with `.gitignore` support and file metadata extraction.
+- Text previews and embeddings; binary files receive metadata rather than text embeddings.
+- Batched Qdrant writes and configurable concurrency.
+- Semantic/keyword search, metadata filters, indexing jobs and health endpoints.
+- A browser interface for search and an admin interface for indexed paths and runtime settings.
 
-### Key Features
+```text
+Local directories -> scanner -> text preview -> Ollama embeddings
+                                      |                |
+                                      +---- Qdrant ----+
+                                               |
+                                     Axum API + browser UI
+```
 
-- 🚀 **Fast Parallel Processing** - Processes files concurrently (10 at a time)
-- 🧠 **Semantic Search** - Find files by meaning, not just keywords
-- 📦 **Batch Operations** - Efficient batch uploads (100 files per batch)
-- 🔍 **Smart Binary Detection** - Extension whitelist + UTF-8 validation
-- 📊 **Job Tracking** - Monitor indexing progress in real-time
-- 🐳 **Docker Ready** - Full containerization with docker-compose
-- ✅ **Fully Tested** - 67 tests including comprehensive E2E tests
+This is a local development tool. The API has no authentication layer, and admin operations can change indexed paths and delete indexed data. Bind it to loopback and use a dedicated Qdrant collection. It is not a hosted, multi-user search service.
 
-## Quick Start
+## Run from source
 
-### Prerequisites
-
-- Rust 1.75+ (for building from source)
-- Docker & Docker Compose (for running services)
-- Ollama with `qwen3-embedding:4b` model
-
-### 1. Start Services
+Requirements: a current stable Rust toolchain, Qdrant with its gRPC endpoint available, and Ollama with an embedding model installed. Run the commands from the repository root so the configuration and static assets can be found.
 
 ```bash
-# Start Qdrant
-docker-compose up -d qdrant
+git clone https://github.com/that-guy-scott/file-indexer.git
+cd file-indexer
+```
 
-# Ensure Ollama is running with the model
+Use an isolated Qdrant instance for development. The supplied Compose file can start its Qdrant service:
+
+```bash
+docker compose up -d qdrant
+```
+
+Install the model named in your configuration. The checked-in example uses:
+
+```bash
 ollama pull qwen3-embedding:4b
 ```
 
-### 2. Configure
-
-Edit `config.toml`:
+Edit `config.toml` for your environment:
 
 ```toml
 [indexer]
-base_path = "/path/to/index"
+base_path = "/absolute/path/to/a/small/test-directory"
 max_lines_to_index = 100
 
 [ollama]
@@ -60,388 +58,54 @@ embedding_model = "qwen3-embedding:4b"
 
 [qdrant]
 host = "http://localhost:6334"
-collection_name = "file_index"
+collection_name = "file_index_demo"
 vector_size = 2560
 
 [server]
-host = "0.0.0.0"
+host = "127.0.0.1"
 port = 8080
 ```
 
-### 3. Run
+The vector size must match the embedding model. Use a new collection when changing dimensions. Review `indexed_paths.json` before starting: it contains persisted admin paths from earlier runs. `runtime_config.toml` contains the search and indexing settings used by the running application; the admin UI can update them.
 
 ```bash
-# Build and run
-cargo run --release
-
-# Or use Docker
-docker-compose up -d
+cargo run --locked
 ```
 
-The API will be available at `http://localhost:8080`
+Open [search](http://localhost:8080/) or [administration](http://localhost:8080/admin.html). Add a small, non-sensitive directory in the admin UI and start indexing it. Files are read with the operating-system permissions of the server process; ignored files are not a confidentiality boundary.
 
-## API Documentation
+## API examples
 
-### Index Operations
-
-#### Start Indexing
-```bash
-POST /index
-Content-Type: application/json
-
-{
-  "path": "/optional/override/path",
-  "recursive": true,
-  "force_reindex": false
-}
-
-# Response
-{
-  "job_id": "550e8400-e29b-41d4-a716-446655440000",
-  "status": "started",
-  "message": "Indexing initiated"
-}
-```
-
-#### Check Job Status
-```bash
-GET /index/status/{job_id}
-
-# Response
-{
-  "job_id": "550e8400-e29b-41d4-a716-446655440000",
-  "status": "completed",
-  "files_processed": 1543,
-  "files_total": 1543,
-  "errors": []
-}
-```
-
-### Search Operations
-
-#### Semantic Search
-```bash
-POST /search
-Content-Type: application/json
-
-{
-  "query": "authentication implementation",
-  "limit": 10,
-  "filters": {
-    "file_extension": ["rs", "py"],
-    "modified_after": "2025-01-01T00:00:00Z",
-    "path_pattern": "*/src/*"
-  },
-  "include_binary": false
-}
-
-# Response
-{
-  "results": [
-    {
-      "score": 0.85,
-      "metadata": {
-        "absolute_path": "/path/to/auth.rs",
-        "file_name": "auth.rs",
-        "file_extension": "rs",
-        "is_binary": false,
-        "line_count": 150,
-        ...
-      },
-      "content_preview": "impl Authentication { ... }"
-    }
-  ],
-  "total": 10,
-  "query_time_ms": 45
-}
-```
-
-#### Metadata Search
-```bash
-GET /search/metadata?file_extension=rs&limit=20
-
-# Response
-{
-  "results": [ /* array of FileMetadata */ ],
-  "total": 15
-}
-```
-
-### System Operations
-
-#### Health Check
-```bash
-GET /health
-
-# Response
-{
-  "status": "healthy",
-  "qdrant_connected": true,
-  "ollama_connected": true,
-  "indexed_files_count": 1543
-}
-```
-
-#### Statistics
-```bash
-GET /stats
-
-# Response
-{
-  "total_files": 1543,
-  "text_files": 1200,
-  "binary_files": 343,
-  "total_size_bytes": 52428800,
-  "last_index_time": "2025-10-18T10:30:00Z",
-  "collection_name": "file_index"
-}
-```
-
-## Architecture
-
-### Data Flow
-
-```
-Directory
-    ↓
-Scanner (walkdir)
-    ↓
-Processor (binary detection, content reading)
-    ↓
-Embedder (Ollama API)
-    ↓
-Qdrant Storage (vector DB)
-    ↓
-REST API (search & retrieval)
-```
-
-### Components
-
-1. **File Scanner** - Recursive directory traversal with metadata collection
-2. **Content Processor** - Binary/text detection and content extraction (first 100 lines)
-3. **Embedding Generator** - Ollama integration for vector embeddings
-4. **Qdrant Client** - Vector database operations with batch support
-5. **REST API** - Full-featured HTTP API with job management
-6. **Indexing Orchestrator** - Parallel processing with job tracking
-
-## Configuration
-
-### Environment Variables
-
-All config values can be overridden via environment variables with the `INDEXER_` prefix:
+With the application running:
 
 ```bash
-export INDEXER_BASE_PATH="/home/user/code"
-export INDEXER_MAX_LINES_TO_INDEX=100
-export INDEXER_OLLAMA_HOST="http://localhost:11434"
-export INDEXER_OLLAMA_EMBEDDING_MODEL="qwen3-embedding:4b"
-export INDEXER_QDRANT_HOST="http://localhost:6334"
-export INDEXER_QDRANT_COLLECTION_NAME="file_index"
-export INDEXER_QDRANT_VECTOR_SIZE=2560
-export INDEXER_SERVER_HOST="0.0.0.0"
-export INDEXER_SERVER_PORT=8080
+curl http://localhost:8080/health
+curl http://localhost:8080/stats
+curl -X POST http://localhost:8080/search \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"authentication middleware","limit":5}'
 ```
 
-### Supported Text Extensions
+Index management includes `POST /index`, `GET /index/status/:job_id` and `POST /index/file`. See [route definitions](src/api/routes.rs) and [request/response types](src/models/api.rs) for the complete interface.
 
-```
-txt, md, rs, py, js, ts, json, yaml, yml, toml, xml, html, css,
-sh, bash, c, cpp, h, java, go, rb, php, sql, log, csv, ini, env,
-jsx, tsx, vue, svelte, astro, dockerfile, makefile, cmake, gradle, maven
-```
+## Scope and limitations
 
-Unknown extensions are tested via UTF-8 validation (first 8KB).
+- Text indexing uses a configurable preview, initially 100 lines, rather than the complete contents of every file. Results can miss information outside that preview.
+- Files are identified by their absolute path. Moving a file changes its identity; this is not a content-addressed deduplication system.
+- Search quality depends on the embedding model, previews and runtime weights. No reproducible latency or throughput benchmark is published here.
+- The checked-in Docker app recipe is a development artifact: it uses an older Rust image, does not copy the browser assets, and its environment overrides need review. Use the source workflow above; the full Compose stack is not presented as a verified deployment.
+- Persisted paths and configuration are local state. Review them before indexing a new machine.
 
-## Development
-
-### Running Tests
+## Development and verification
 
 ```bash
-# All tests
-cargo test
-
-# Unit tests only
-cargo test --lib
-
-# E2E tests only
-cargo test --lib services::indexer::tests::test_e2e
-
-# With output
-cargo test -- --nocapture
+cargo test --locked --lib --no-run
+cargo test --locked --lib config::tests -- --test-threads=1
+cargo test --locked --lib models:: -- --test-threads=1
+cargo test --locked --lib services::processor::tests -- --test-threads=1
+cargo test --locked --lib services::scanner::tests -- --test-threads=1
 ```
 
-### Building
+Service and pipeline tests require Ollama and Qdrant and can create or delete test collections. Some return early when services are unavailable; a passing summary alone does not establish an end-to-end run. Do not run them against a production database.
 
-```bash
-# Debug build
-cargo build
-
-# Release build (optimized)
-cargo build --release
-
-# Docker build
-docker-compose build
-```
-
-### Project Structure
-
-```
-src/
-├── main.rs              # HTTP server entry point
-├── lib.rs               # Library exports
-├── config.rs            # Configuration management
-├── errors.rs            # Error types
-├── models/
-│   ├── file_metadata.rs # FileMetadata struct + helpers
-│   └── api.rs           # API request/response models
-├── services/
-│   ├── scanner.rs       # Directory scanning
-│   ├── processor.rs     # Content processing
-│   ├── embedder.rs      # Ollama integration
-│   └── indexer.rs       # Main orchestration
-├── storage/
-│   └── qdrant.rs        # Qdrant client wrapper
-└── api/
-    ├── handlers.rs      # Route handlers
-    └── routes.rs        # Route definitions
-```
-
-## Docker Deployment
-
-### Using Docker Compose
-
-```bash
-# Start all services (Qdrant + file-indexer)
-docker-compose up -d
-
-# View logs
-docker-compose logs -f file-indexer
-
-# Stop services
-docker-compose down
-
-# Rebuild after code changes
-docker-compose up -d --build
-```
-
-### WSL2 Notes
-
-When running in WSL2 with Ollama on Windows:
-- Ollama is accessible via `http://localhost:11434` from WSL2
-- Docker containers use `http://host.docker.internal:11434` to reach Windows Ollama
-- Qdrant runs in Docker and communicates with file-indexer via Docker network
-
-## Performance
-
-### Benchmarks
-
-- **Indexing Speed:** ~10-20 files/second (depends on Ollama latency)
-- **Batch Efficiency:** 100 files per Qdrant upsert
-- **Search Latency:** ~45ms for typical queries
-- **Concurrent Processing:** 10 files in parallel
-
-### Optimizations
-
-- Parallel file processing with Tokio semaphore
-- Batch Qdrant upserts to reduce network calls
-- Async I/O throughout the pipeline
-- Minimal lock contention (mutex only for job state)
-- Connection pooling for HTTP clients
-
-## Technical Details
-
-### File ID Generation
-
-Files are identified using deterministic UUID v5 generated from absolute paths. This ensures:
-- Idempotent updates (re-indexing updates existing points)
-- No duplicate entries
-- Fast lookups
-
-SHA-256 hash of the path is also stored in the payload for reference.
-
-### Vector Storage
-
-- **Text files:** Full embedding vector (2560 dimensions)
-- **Binary files:** Zero vector + metadata only
-- **Payload:** Complete file metadata + content preview (first 100 lines)
-
-### Binary Detection Strategy
-
-1. Check against text extension whitelist
-2. If unknown extension, read first 8KB
-3. Attempt UTF-8 decoding
-4. Valid UTF-8 → text, invalid → binary
-
-## Testing
-
-### Test Coverage
-
-- **Unit Tests:** 45 tests (config, models, services)
-- **Integration Tests:** 18 tests (Qdrant, Ollama)
-- **End-to-End Tests:** 4 comprehensive pipeline tests
-
-### E2E Test Scenarios
-
-1. Full indexing pipeline (text + binary files)
-2. Semantic search with relevance ranking
-3. Binary file handling (metadata-only)
-4. Large directory batch processing (150 files)
-
-All tests verify:
-- ✅ Files stored in Qdrant
-- ✅ Embeddings generated correctly
-- ✅ Data is searchable
-- ✅ Metadata is retrievable
-
-## Troubleshooting
-
-### Qdrant Connection Issues
-```bash
-# Check if Qdrant is running
-curl http://localhost:6333/collections
-
-# Restart Qdrant
-docker-compose restart qdrant
-```
-
-### Ollama Connection Issues
-```bash
-# Check if Ollama is running
-curl http://localhost:11434/api/version
-
-# Verify model is installed
-ollama list | grep qwen3-embedding
-```
-
-### Server Won't Start
-```bash
-# Check if port 8080 is already in use
-lsof -i :8080
-
-# View server logs
-RUST_LOG=debug cargo run
-```
-
-## Contributing
-
-The project follows vertical slice development with comprehensive testing. See `docs/master.TODO.md` for the complete development roadmap.
-
-### Development Workflow
-
-1. All changes must have tests
-2. Run `cargo test` before committing
-3. Follow existing code patterns
-4. Update documentation as needed
-
-## License
-
-[Your License Here]
-
-## Acknowledgments
-
-Built with:
-- [Rust](https://www.rust-lang.org/)
-- [Axum](https://github.com/tokio-rs/axum)
-- [Qdrant](https://qdrant.tech/)
-- [Ollama](https://ollama.ai/)
-- [Tokio](https://tokio.rs/)
+The implementation is organized under [services](src/services), [storage](src/storage), [API](src/api), and [static UI assets](static). See [verification notes](docs/verification.md) for the checks performed during the portfolio cleanup.
